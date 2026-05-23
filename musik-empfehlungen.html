@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Klangkompass</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:           #0e0e16;
+      --surface:      #17172a;
+      --surface-2:    #1f1f38;
+      --border:       #2a2a45;
+      --text-primary: #e8e8f0;
+      --text-mid:     #9898b8;
+      --text-dim:     #5a5a7a;
+      --accent:       #8b7cf6;
+      --accent-dim:   rgba(139,124,246,.15);
+
+      --sure-color:  #22c97a;  --sure-bg:  rgba(34,201,122,.12);
+      --prob-color:  #f0c040;  --prob-bg:  rgba(240,192,64,.12);
+      --exp-color:   #f07040;  --exp-bg:   rgba(240,112,64,.12);
+
+      --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    }
+
+    html { font-size: 16px; }
+    body { background: var(--bg); color: var(--text-primary); font-family: var(--font); min-height: 100vh; }
+
+    /* ── Steps ───────────────────────────────────────────────────── */
+    .step { display: none; min-height: 100vh; }
+    .step.active { display: flex; }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(28px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .step.entering { animation: slideUp .4s cubic-bezier(.22,.68,0,1.2); }
+
+    /* ── Buttons ─────────────────────────────────────────────────── */
+    .btn-primary {
+      background: var(--accent); color: #fff; border: none;
+      padding: .9rem 2rem; border-radius: 50px;
+      font-size: .98rem; font-weight: 600; cursor: pointer;
+      font-family: var(--font); letter-spacing: -.01em;
+      transition: background .15s, transform .15s, box-shadow .15s;
+    }
+    .btn-primary:hover  { background: #a090ff; transform: translateY(-2px); box-shadow: 0 8px 28px rgba(139,124,246,.4); }
+    .btn-primary:active { transform: translateY(0); }
+
+    .btn-secondary {
+      background: transparent; color: var(--text-mid);
+      border: 1px solid var(--border);
+      padding: .8rem 1.75rem; border-radius: 50px;
+      font-size: .92rem; font-weight: 500; cursor: pointer;
+      font-family: var(--font);
+      transition: background .15s, color .15s, border-color .15s;
+    }
+    .btn-secondary:hover { background: var(--surface-2); color: var(--text-primary); border-color: var(--text-dim); }
+
+    /* ════════════════════════════════════════════════════════════════
+       STEP 0 — HERO
+    ════════════════════════════════════════════════════════════════ */
+    #step-hero {
+      flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 2rem; position: relative; overflow: hidden;
+    }
+    .hero-glow {
+      position: absolute; width: 700px; height: 700px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(139,124,246,.18) 0%, transparent 68%);
+      pointer-events: none;
+      animation: glowPulse 7s ease-in-out infinite;
+    }
+    @keyframes glowPulse { 0%,100% { transform: scale(1); opacity:.8; } 50% { transform: scale(1.12); opacity:1; } }
+    .hero-content { position: relative; z-index: 1; max-width: 600px; }
+    .hero-eyebrow { font-size:.78rem; font-weight:700; text-transform:uppercase; letter-spacing:.13em; color:var(--accent); margin-bottom:1.5rem; }
+    .hero-title { font-size:clamp(2.2rem,6.5vw,3.8rem); font-weight:800; letter-spacing:-.035em; line-height:1.08; margin-bottom:1.25rem; }
+    .hero-title span { color: var(--accent); }
+    .hero-sub { color:var(--text-mid); font-size:1rem; line-height:1.65; margin-bottom:2.75rem; max-width:400px; margin-left:auto; margin-right:auto; }
+
+    /* ════════════════════════════════════════════════════════════════
+       STEP 1 — MOOD
+    ════════════════════════════════════════════════════════════════ */
+    #step-mood { flex-direction:column; align-items:center; justify-content:center; padding:3rem 1.5rem; }
+    .step-question { font-size:clamp(1.4rem,4vw,2.1rem); font-weight:700; letter-spacing:-.025em; text-align:center; margin-bottom:.6rem; }
+    .step-hint { color:var(--text-mid); font-size:.88rem; text-align:center; margin-bottom:2.75rem; }
+    .mood-grid { display:flex; flex-wrap:wrap; gap:.85rem; justify-content:center; max-width:580px; }
+    .mood-pill {
+      background:var(--surface); border:1.5px solid var(--border); border-radius:18px;
+      padding:1.1rem 1.5rem; cursor:pointer; display:flex; flex-direction:column;
+      align-items:center; gap:.55rem; min-width:110px;
+      font-family:var(--font);
+      transition: background .15s, border-color .18s, transform .15s, box-shadow .18s;
+    }
+    .mood-pill:hover  { background:var(--surface-2); border-color:var(--accent); transform:translateY(-2px); }
+    .mood-pill.selected { border-color:var(--accent); background:var(--accent-dim); box-shadow:0 0 0 4px rgba(139,124,246,.12); }
+    .mood-emoji { font-size:1.9rem; line-height:1; }
+    .mood-label { color:var(--text-primary); font-size:.85rem; font-weight:600; }
+
+    /* ════════════════════════════════════════════════════════════════
+       STEP 2 — RESULT
+    ════════════════════════════════════════════════════════════════ */
+    #step-result { flex-direction:column; align-items:center; justify-content:center; padding:3rem 1.5rem; }
+
+    .result-mood-tag {
+      display:inline-flex; align-items:center; gap:.45rem;
+      background:var(--surface); border:1px solid var(--border); border-radius:20px;
+      padding:.32rem 1rem; font-size:.75rem; font-weight:700;
+      color:var(--text-mid); margin-bottom:1.75rem;
+      text-transform:uppercase; letter-spacing:.08em;
+    }
+    .mood-tag-dot { width:5px; height:5px; border-radius:50%; background:var(--accent); flex-shrink:0; }
+
+    /* ── Result Card ─────────────────────────────────────────────── */
+    .result-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      width: 100%;
+      max-width: 660px;
+      overflow: hidden;
+      border-top-width: 3px;
+      border-top-style: solid;
+    }
+    .result-card[data-level="sehr sicher"]    { border-top-color: var(--sure-color); }
+    .result-card[data-level="wahrscheinlich"] { border-top-color: var(--prob-color); }
+    .result-card[data-level="experimentell"]  { border-top-color: var(--exp-color); }
+
+    @keyframes cardIn {
+      from { opacity:0; transform:translateY(14px) scale(.985); }
+      to   { opacity:1; transform:translateY(0)    scale(1); }
+    }
+    .result-card.animating { animation: cardIn .38s cubic-bezier(.22,.68,0,1.1); }
+
+    /* Card: Header — artist image inline with name */
+    .rc-header {
+      padding: 1.5rem 1.5rem 1.2rem;
+      display: flex; align-items: flex-start; gap: 1rem;
+    }
+    .rc-artist-img {
+      width: 58px; height: 58px; border-radius: 10px;
+      flex-shrink: 0; object-fit: cover; display: block; margin-top: .1rem;
+    }
+    .rc-artist-main { flex: 1; min-width: 0; }
+    .rc-artist-top {
+      display: flex; align-items: flex-start;
+      justify-content: space-between; gap: .75rem; margin-bottom: .4rem;
+    }
+    .rc-artist-name { font-size:1.85rem; font-weight:800; letter-spacing:-.04em; line-height:1.05; color:var(--text-primary); }
+    .rc-headline { font-size:.88rem; font-weight:500; color:var(--text-mid); line-height:1.5; }
+    .rc-headline .anchor { color:var(--accent); font-weight:600; }
+
+    /* Confidence badge */
+    .badge {
+      display:inline-flex; align-items:center; gap:.35rem;
+      padding:.3rem .75rem; border-radius:20px;
+      font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em;
+      white-space:nowrap; flex-shrink:0;
+    }
+    .badge-dot { width:6px; height:6px; border-radius:50%; flex-shrink:0; }
+    .badge[data-level="sehr sicher"]    { background:var(--sure-bg); color:var(--sure-color); }
+    .badge[data-level="sehr sicher"]    .badge-dot { background:var(--sure-color); }
+    .badge[data-level="wahrscheinlich"] { background:var(--prob-bg); color:var(--prob-color); }
+    .badge[data-level="wahrscheinlich"] .badge-dot { background:var(--prob-color); }
+    .badge[data-level="experimentell"]  { background:var(--exp-bg);  color:var(--exp-color); }
+    .badge[data-level="experimentell"]  .badge-dot { background:var(--exp-color); }
+
+    /* Card: Refs section — compact tiles */
+    .rc-refs-section {
+      border-top: 1px solid var(--border);
+      padding: 1rem 1.5rem 1.1rem;
+    }
+    .rc-section-heading {
+      font-size:.64rem; font-weight:700; text-transform:uppercase;
+      letter-spacing:.1em; color:var(--text-dim); margin-bottom:.65rem;
+    }
+    .rc-refs-title {
+      font-size:.8rem; font-weight:600; color:var(--text-mid);
+      line-height:1.4; margin-bottom:.7rem;
+    }
+    .rc-playlists-subtitle {
+      font-size:.77rem; color:var(--text-dim);
+      line-height:1.45; margin-top:-.1rem; margin-bottom:.85rem;
+    }
+    .ref-tile {
+      display: flex; align-items: center; gap: 0;
+      background: var(--surface-2);
+      border-radius: 9px;
+      overflow: hidden;
+      margin-bottom: .35rem;
+      transition: background .15s;
+    }
+    .ref-tile:last-child { margin-bottom: 0; }
+    .ref-tile:hover { background: #23233c; }
+    .ref-tile-img {
+      width: 42px; height: 42px;
+      flex-shrink: 0; object-fit: cover; display: block;
+    }
+    .ref-tile-body {
+      flex: 1; min-width: 0;
+      padding: .32rem .65rem;
+    }
+    .ref-name { font-size:.8rem; font-weight:600; color:var(--text-primary); margin-bottom:.15rem; }
+    .ref-sub  { font-size:.65rem; color:var(--text-dim); line-height:1.3; }
+    .ref-sub strong { color:var(--text-mid); font-weight:600; }
+
+    /* Card: Playlists */
+    .rc-playlists {
+      border-top: 1px solid var(--border);
+      padding: 1.1rem 1.5rem 1.5rem;
+    }
+    .playlist-item {
+      padding: .55rem 0;
+      border-bottom: 1px solid rgba(42,42,69,.7);
+    }
+    .playlist-item:first-child { padding-top:0; }
+    .playlist-item:last-child  { border-bottom:none; padding-bottom:0; }
+    .playlist-top { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; margin-bottom:.3rem; }
+    .pl-icon { font-size:.85rem; color:var(--text-dim); line-height:1; }
+    .pl-name { font-size:.86rem; font-weight:600; color:var(--text-primary); }
+    .pl-mood-tag {
+      padding:.15rem .55rem; border-radius:10px;
+      font-size:.62rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em;
+    }
+    .pl-sub-label { font-size:.68rem; color:var(--text-dim); padding-left:1.3rem; margin:.28rem 0 .25rem; }
+    .pl-artists { font-size:.74rem; color:var(--text-dim); padding-left:1.3rem; }
+    .pl-artist-chip {
+      display:inline-block;
+      background:var(--surface-2); border:1px solid var(--border);
+      color:var(--text-dim); font-size:.7rem; font-weight:500;
+      padding:.1rem .5rem; border-radius:8px; margin-right:.3rem; margin-top:.2rem;
+    }
+
+    /* Action row */
+    .result-actions {
+      display:flex; flex-direction:column; align-items:stretch;
+      gap:.75rem; margin-top:1.5rem; width:100%; max-width:660px;
+    }
+    @media (min-width:500px) {
+      .result-actions { flex-direction:row; align-items:center; }
+      .result-actions .btn-primary   { flex:1; }
+      .result-actions .btn-secondary { flex-shrink:0; }
+    }
+
+    /* ── Responsive ──────────────────────────────────────────────── */
+    @media (max-width:520px) {
+      .rc-artist-name { font-size:1.5rem; }
+      .rc-header, .rc-refs-section, .rc-playlists { padding-left:1.1rem; padding-right:1.1rem; }
+      .mood-pill { min-width:96px; padding:.9rem 1.1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ════════ STEP 0: HERO ════════ -->
+<section id="step-hero" class="step active">
+  <div class="hero-glow"></div>
+  <div class="hero-content">
+    <p class="hero-eyebrow">Erklärbare Musikempfehlungen</p>
+    <h1 class="hero-title">Musik, die zu dir passt.<br><span>Mit Begründung.</span></h1>
+    <p class="hero-sub">Nicht nur Vorschläge – sondern ein klarer Grund, warum ein Artist zu dir passt. Transparent. In einer Sekunde erfassbar.</p>
+    <button class="btn-primary" id="hero-cta">Künstler nach meinem Geschmack finden</button>
+  </div>
+</section>
+
+<!-- ════════ STEP 1: MOOD ════════ -->
+<section id="step-mood" class="step">
+  <h2 class="step-question">Wie fühlst du dich gerade?</h2>
+  <p class="step-hint">Wähle eine Stimmung – wir passen die Empfehlung an.</p>
+  <div class="mood-grid" id="mood-grid"></div>
+</section>
+
+<!-- ════════ STEP 2: RESULT ════════ -->
+<section id="step-result" class="step">
+  <div class="result-mood-tag">
+    <span class="mood-tag-dot"></span>
+    <span id="result-mood-label">Mood</span>
+  </div>
+  <div class="result-card" id="result-card"></div>
+  <div class="result-actions">
+    <button class="btn-primary"   id="btn-new">Weitere Musiker finden</button>
+    <button class="btn-secondary" id="btn-mood">Mood ändern</button>
+  </div>
+</section>
+
+<script>
+  /* ================================================================
+   * MOOD DEFINITIONS
+   * ================================================================ */
+  const moods = [
+    { id: "melancholisch", label: "Melancholisch", emoji: "🌧" },
+    { id: "entspannt",     label: "Entspannt",     emoji: "🌿" },
+    { id: "energetisch",   label: "Energetisch",   emoji: "⚡" },
+    { id: "nachdenklich",  label: "Nachdenklich",  emoji: "🌙" },
+    { id: "euphorisch",    label: "Euphorisch",    emoji: "✨" },
+  ];
+
+  /* Farben für Playlist-Mood-Tags */
+  const MOOD_TAG = {
+    "Melancholisch": { bg: "rgba(100,120,240,.2)",  color: "#8fa8ff" },
+    "Entspannt":     { bg: "rgba(34,201,122,.15)",  color: "#22c97a" },
+    "Energetisch":   { bg: "rgba(240,112,64,.18)",  color: "#f07040" },
+    "Nachdenklich":  { bg: "rgba(139,124,246,.2)",  color: "#a090ff" },
+    "Euphorisch":    { bg: "rgba(240,192,64,.18)",  color: "#f0c040" },
+    "Sommer":        { bg: "rgba(240,192,64,.18)",  color: "#f0c040" },
+    "Workout":       { bg: "rgba(240,112,64,.18)",  color: "#f07040" },
+  };
+
+  const BADGE_LABEL = {
+    "sehr sicher":    "Sehr sicher",
+    "wahrscheinlich": "Wahrscheinlich",
+    "experimentell":  "Experimentell"
+  };
+
+  /* Stil-Beschreibungen pro Artist — hier eigene Texte eintragen */
+  const ARTIST_STYLE = {
+    "Julien Baker":        "Emotionaler Singer-Songwriter mit nackten Piano-Akkorden, Stille als Stilmittel und eindringlichen, persönlichen Lyrics.",
+    "Sufjan Stevens":      "Orchestral Folk mit filmischen Arrangements, der mühelos zwischen zarter Intimität und überwältigender Klangdichte wechselt.",
+    "Novo Amor":           "Atmosphärischer Indie-Folk mit Falsett-Vocals, dichten Reverb-Texturen und einem zeitlosen, melancholischen Grundgefühl.",
+    "José González":       "Introspektiver Fingerpicking-Folk mit warmen Nylonsaiten, klaren Vocals und einer fast meditativen Ruhe.",
+    "Gregory Alan Isakov": "Melancholischer Indie-Folk mit poetischen Texten, zarten Arrangements und einem leisen, naturverbundenen Klangraum.",
+    "Nick Drake":          "Zeitloser Akustikfolk mit ungewöhnlichen Gitarrenstimmungen, zerbrechlichen Vocals und einer zeitlosen Melancholie.",
+    "Hozier":              "Kraftvoller Folk-Rock mit tiefen Blueswurzeln, einer ausdrucksstarken Baritonstimme und emotionalen Hooklines.",
+    "Arcade Fire":         "Epischer Indie-Rock mit Orchester-Feeling, der zwischen Stadion-Euphorie und intimer Verwundbarkeit pendelt.",
+    "Alvvays":             "Verträumter Indie-Pop mit hallenden Gitarren, eingängigen Melodien und einem nostalgischen Sommer-Feeling.",
+    "Big Thief":           "Roher, ehrlicher Folk-Rock mit dichten Harmonien, naturverbundenen Texten und einem sehr menschlichen Klang.",
+    "Adrianne Lenker":     "Minimalistischer Singer-Songwriter, roh und unpoliert, mit sehr persönlichen Lyrics und intimer Gitarrenarbeit.",
+    "The National":        "Literarisch geprägter Indie-Rock mit Bariton-Vocals, cinematischen Arrangements und einer eleganten Schwermut.",
+    "Vampire Weekend":     "Verspielter Indie-Pop mit weltmusikalischen Einflüssen, hellen Gitarren und literarisch inspirierten Texten.",
+    "Tame Impala":         "Psychedelischer Pop mit schwebenden Synthesizer-Texturen, hypnotischen Beats und einem traumartigen Klangraum.",
+    "Mac DeMarco":         "Entspannter Indie-Pop mit Jangle-Gitarren, warmem Reverb und einem lockeren, sorglosen Vibe.",
+  };
+
+  /* ================================================================
+   * RECOMMENDATION DATA
+   *
+   * Felder pro Eintrag:
+   *   artist            {string}   — vorgeschlagener Artist
+   *   anchor            {string}   — Anker-Artist (Hauptreferenz)
+   *   level             {string}   — "sehr sicher" | "wahrscheinlich" | "experimentell"
+   *   referenceArtists  {Array}    — 3–5 Referenz-Artists
+   *     .name    {string}  — Artist-Name
+   *     .hours   {number}  — Stunden pro Monat
+   *     .percent {number}  — Anteil am Gesamtkonsum (0–100)
+   *   playlists         {Array}    — 2–3 Playlists
+   *     .name    {string}  — Playlist-Name
+   *     .mood    {string}  — Mood-Tag (muss in MOOD_TAG stehen)
+   *     .artists {string[]}— Namen aus referenceArtists, die auch in der Playlist sind
+   * ================================================================ */
+  const data = {
+
+    melancholisch: [
+      {
+        artist: "Julien Baker",
+        anchor: "Phoebe Bridgers",
+        level:  "sehr sicher",
+        referenceArtists: [
+          { name: "Phoebe Bridgers", hours: 142, percent: 38 },
+          { name: "Bon Iver",        hours: 108, percent: 29 },
+          { name: "Fleet Foxes",     hours:  82, percent: 22 },
+        ],
+        playlists: [
+          { name: "Late-Night Drive", mood: "Melancholisch", artists: ["Phoebe Bridgers", "Bon Iver"] },
+          { name: "Stille Stunden",   mood: "Nachdenklich",  artists: ["Fleet Foxes"] },
+        ]
+      },
+      {
+        artist: "Sufjan Stevens",
+        anchor: "Bon Iver",
+        level:  "sehr sicher",
+        referenceArtists: [
+          { name: "Bon Iver",        hours: 108, percent: 29 },
+          { name: "Fleet Foxes",     hours:  82, percent: 22 },
+          { name: "Phoebe Bridgers", hours: 142, percent: 38 },
+          { name: "Iron & Wine",     hours:  61, percent: 16 },
+        ],
+        playlists: [
+          { name: "Stille Stunden",   mood: "Nachdenklich",  artists: ["Bon Iver", "Fleet Foxes"] },
+          { name: "Late-Night Drive", mood: "Melancholisch", artists: ["Phoebe Bridgers"] },
+        ]
+      },
+      {
+        artist: "Novo Amor",
+        anchor: "Bon Iver",
+        level:  "wahrscheinlich",
+        referenceArtists: [
+          { name: "Bon Iver",        hours: 108, percent: 29 },
+          { name: "Phoebe Bridgers", hours: 142, percent: 38 },
+          { name: "Big Thief",       hours:  54, percent: 14 },
+        ],
+        playlists: [
+          { name: "Rainy Days",       mood: "Entspannt",     artists: ["Bon Iver"] },
+          { name: "Late-Night Drive", mood: "Melancholisch", artists: ["Phoebe Bridgers"] },
+        ]
+      },
+    ],
+
+    entspannt: [
+      {
+        artist: "José González",
+        anchor: "Iron & Wine",
+        level:  "sehr sicher",
+        referenceArtists: [
+          { name: "Iron & Wine",  hours:  61, percent: 16 },
+          { name: "Fleet Foxes",  hours:  82, percent: 22 },
+          { name: "Bon Iver",     hours: 108, percent: 29 },
+        ],
+        playlists: [
+          { name: "Sonntagmorgen", mood: "Entspannt",    artists: ["Iron & Wine", "Fleet Foxes"] },
+          { name: "Herbst-Mix",    mood: "Nachdenklich", artists: ["Bon Iver"] },
+        ]
+      },
+      {
+        artist: "Gregory Alan Isakov",
+        anchor: "Iron & Wine",
+        level:  "wahrscheinlich",
+        referenceArtists: [
+          { name: "Iron & Wine",     hours:  61, percent: 16 },
+          { name: "Bon Iver",        hours: 108, percent: 29 },
+          { name: "Fleet Foxes",     hours:  82, percent: 22 },
+          { name: "Phoebe Bridgers", hours: 142, percent: 38 },
+        ],
+        playlists: [
+          { name: "Herbst-Mix",    mood: "Nachdenklich", artists: ["Iron & Wine", "Bon Iver"] },
+          { name: "Sonntagmorgen", mood: "Entspannt",    artists: ["Fleet Foxes"] },
+        ]
+      },
+      {
+        artist: "Nick Drake",
+        anchor: "Iron & Wine",
+        level:  "experimentell",
+        referenceArtists: [
+          { name: "Iron & Wine", hours:  61, percent: 16 },
+          { name: "Fleet Foxes", hours:  82, percent: 22 },
+          { name: "Big Thief",   hours:  54, percent: 14 },
+        ],
+        playlists: [
+          { name: "Sonntagmorgen", mood: "Entspannt",    artists: ["Iron & Wine"] },
+          { name: "Stille Stunden", mood: "Nachdenklich", artists: ["Fleet Foxes", "Big Thief"] },
+        ]
+      },
+    ],
+
+    energetisch: [
+      {
+        artist: "Hozier",
+        anchor: "Fleet Foxes",
+        level:  "sehr sicher",
+        referenceArtists: [
+          { name: "Fleet Foxes",     hours:  82, percent: 22 },
+          { name: "Phoebe Bridgers", hours: 142, percent: 38 },
+          { name: "Bon Iver",        hours: 108, percent: 29 },
+        ],
+        playlists: [
+          { name: "Energie-Boost",  mood: "Energetisch", artists: ["Fleet Foxes", "Phoebe Bridgers"] },
+          { name: "Herbst-Mix",     mood: "Nachdenklich", artists: ["Bon Iver"] },
+        ]
+      },
+      {
+        artist: "Arcade Fire",
+        anchor: "Fleet Foxes",
+        level:  "wahrscheinlich",
+        referenceArtists: [
+          { name: "Fleet Foxes", hours:  82, percent: 22 },
+          { name: "Bon Iver",    hours: 108, percent: 29 },
+          { name: "Big Thief",   hours:  54, percent: 14 },
+        ],
+        playlists: [
+          { name: "Energie-Boost", mood: "Energetisch", artists: ["Fleet Foxes"] },
+          { name: "Herbst-Mix",    mood: "Nachdenklich", artists: ["Bon Iver", "Big Thief"] },
+        ]
+      },
+      {
+        artist: "Alvvays",
+        anchor: "Beach House",
+        level:  "experimentell",
+        referenceArtists: [
+          { name: "Beach House",     hours:  47, percent: 12 },
+          { name: "Fleet Foxes",     hours:  82, percent: 22 },
+          { name: "Phoebe Bridgers", hours: 142, percent: 38 },
+        ],
+        playlists: [
+          { name: "Sommer-Hits",   mood: "Euphorisch",  artists: ["Beach House", "Fleet Foxes"] },
+          { name: "Energie-Boost", mood: "Energetisch", artists: ["Phoebe Bridgers"] },
+        ]
+      },
+    ],
+
+    nachdenklich: [
+      {
+        artist: "Big Thief",
+        anchor: "Fleet Foxes",
+        level:  "sehr sicher",
+        referenceArtists: [
+          { name: "Fleet Foxes",     hours:  82, percent: 22 },
+          { name: "Bon Iver",        hours: 108, percent: 29 },
+          { name: "Phoebe Bridgers", hours: 142, percent: 38 },
+        ],
+        playlists: [
+          { name: "Sunday Morning", mood: "Entspannt",    artists: ["Fleet Foxes", "Bon Iver"] },
+          { name: "Stille Stunden",  mood: "Nachdenklich", artists: ["Phoebe Bridgers"] },
+        ]
+      },
+      {
+        artist: "Adrianne Lenker",
+        anchor: "Phoebe Bridgers",
+        level:  "wahrscheinlich",
+        referenceArtists: [
+          { name: "Phoebe Bridgers", hours: 142, percent: 38 },
+          { name: "Big Thief",       hours:  54, percent: 14 },
+          { name: "Fleet Foxes",     hours:  82, percent: 22 },
+        ],
+        playlists: [
+          { name: "Stille Stunden",   mood: "Nachdenklich", artists: ["Phoebe Bridgers", "Big Thief"] },
+          { name: "Late-Night Drive", mood: "Melancholisch", artists: ["Fleet Foxes"] },
+        ]
+      },
+      {
+        artist: "The National",
+        anchor: "Bon Iver",
+        level:  "experimentell",
+        referenceArtists: [
+          { name: "Bon Iver",    hours: 108, percent: 29 },
+          { name: "Fleet Foxes", hours:  82, percent: 22 },
+          { name: "Iron & Wine", hours:  61, percent: 16 },
+        ],
+        playlists: [
+          { name: "Herbst-Mix",    mood: "Nachdenklich", artists: ["Bon Iver", "Iron & Wine"] },
+          { name: "Stille Stunden", mood: "Nachdenklich", artists: ["Fleet Foxes"] },
+        ]
+      },
+    ],
+
+    euphorisch: [
+      {
+        artist: "Vampire Weekend",
+        anchor: "Fleet Foxes",
+        level:  "sehr sicher",
+        referenceArtists: [
+          { name: "Fleet Foxes", hours:  82, percent: 22 },
+          { name: "Beach House", hours:  47, percent: 12 },
+          { name: "Big Thief",   hours:  54, percent: 14 },
+        ],
+        playlists: [
+          { name: "Sommer-Hits",   mood: "Euphorisch", artists: ["Fleet Foxes", "Beach House"] },
+          { name: "Sunday Morning", mood: "Entspannt", artists: ["Big Thief"] },
+        ]
+      },
+      {
+        artist: "Tame Impala",
+        anchor: "Beach House",
+        level:  "wahrscheinlich",
+        referenceArtists: [
+          { name: "Beach House", hours:  47, percent: 12 },
+          { name: "Bon Iver",    hours: 108, percent: 29 },
+          { name: "Fleet Foxes", hours:  82, percent: 22 },
+        ],
+        playlists: [
+          { name: "Sommer-Hits",   mood: "Euphorisch",  artists: ["Beach House"] },
+          { name: "Energie-Boost", mood: "Energetisch", artists: ["Bon Iver", "Fleet Foxes"] },
+        ]
+      },
+      {
+        artist: "Mac DeMarco",
+        anchor: "Beach House",
+        level:  "experimentell",
+        referenceArtists: [
+          { name: "Beach House", hours:  47, percent: 12 },
+          { name: "Big Thief",   hours:  54, percent: 14 },
+          { name: "Fleet Foxes", hours:  82, percent: 22 },
+        ],
+        playlists: [
+          { name: "Sommer-Hits",   mood: "Euphorisch", artists: ["Beach House"] },
+          { name: "Sunday Morning", mood: "Entspannt",  artists: ["Big Thief", "Fleet Foxes"] },
+        ]
+      },
+    ],
+  };
+
+  /* ================================================================
+   * ARTIST IMAGE PLACEHOLDER
+   * Generiert ein einzigartiges SVG-Gradient-Bild pro Artist-Name.
+   * Kein externes Bild nötig.
+   * ================================================================ */
+  /* Generiert ein fiktives Künstler-Foto: farbiger Gradient + Silhouette.
+   * Kein externes Bild nötig. Jeder Name ergibt eine einzigartige Farbkombination. */
+  function artistImage(name) {
+    const hash    = name.split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+    const hue     = hash % 360;
+    const hue2    = (hue + 38) % 360;
+    const hue3    = (hue + 200) % 360;
+    const v       = hash % 5;                   // shape variant 0–4
+    const headCy  = 58 + v * 2;                 // slight head position variation
+    const bodyRx  = 46 + v * 2;                 // shoulder width variation
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+      <defs>
+        <linearGradient id="bg" x1="10%" y1="0%" x2="90%" y2="100%">
+          <stop offset="0%"   stop-color="hsl(${hue},52%,26%)"/>
+          <stop offset="100%" stop-color="hsl(${hue2},58%,10%)"/>
+        </linearGradient>
+        <radialGradient id="stage" cx="50%" cy="25%" r="60%">
+          <stop offset="0%"   stop-color="hsl(${hue3},65%,60%)" stop-opacity=".22"/>
+          <stop offset="100%" stop-color="transparent"/>
+        </radialGradient>
+        <radialGradient id="floor" cx="50%" cy="100%" r="55%">
+          <stop offset="0%"   stop-color="hsl(${hue},70%,40%)" stop-opacity=".18"/>
+          <stop offset="100%" stop-color="transparent"/>
+        </radialGradient>
+      </defs>
+      <rect width="160" height="160" fill="url(#bg)"/>
+      <rect width="160" height="160" fill="url(#stage)"/>
+      <rect width="160" height="160" fill="url(#floor)"/>
+      <!-- shoulders -->
+      <ellipse cx="80" cy="152" rx="${bodyRx}" ry="30" fill="rgba(0,0,0,.55)"/>
+      <!-- neck -->
+      <rect x="72" y="${headCy + 23}" width="16" height="18" rx="3" fill="rgba(0,0,0,.5)"/>
+      <!-- head -->
+      <circle cx="80" cy="${headCy}" r="26" fill="rgba(0,0,0,.5)"/>
+      <!-- subtle rim light -->
+      <circle cx="80" cy="${headCy}" r="26" fill="none"
+              stroke="rgba(255,255,255,.09)" stroke-width="2"/>
+      <!-- hair highlight -->
+      <ellipse cx="${76 + v}" cy="${headCy - 18}" rx="14" ry="7"
+               fill="rgba(255,255,255,.04)" transform="rotate(-15,${76+v},${headCy-18})"/>
+    </svg>`;
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  /* ================================================================
+   * STATE
+   * ================================================================ */
+  let currentMood = null;
+  const usedIndex = {};
+
+  /* ================================================================
+   * STEP TRANSITIONS
+   * ================================================================ */
+  function showStep(id) {
+    const current = document.querySelector('.step.active');
+    const target  = document.getElementById('step-' + id);
+    if (!target || current === target) return;
+    current.classList.remove('active');
+    target.classList.add('active', 'entering');
+    setTimeout(() => target.classList.remove('entering'), 420);
+  }
+
+  /* ================================================================
+   * BUILD MOOD GRID
+   * ================================================================ */
+  const moodGrid = document.getElementById('mood-grid');
+  moods.forEach(mood => {
+    const pill = document.createElement('button');
+    pill.className = 'mood-pill';
+    pill.dataset.id = mood.id;
+    pill.innerHTML = `<span class="mood-emoji">${mood.emoji}</span><span class="mood-label">${mood.label}</span>`;
+    pill.addEventListener('click', () => onMoodSelect(mood));
+    moodGrid.appendChild(pill);
+  });
+
+  function onMoodSelect(mood) {
+    document.querySelectorAll('.mood-pill').forEach(p => p.classList.remove('selected'));
+    moodGrid.querySelector(`[data-id="${mood.id}"]`).classList.add('selected');
+    currentMood = mood.id;
+    usedIndex[mood.id] = -1;
+    setTimeout(() => { renderResult(); showStep('result'); }, 260);
+  }
+
+  /* ================================================================
+   * RESULT RENDERING
+   * ================================================================ */
+  function getNextRec(moodId) {
+    const pool = data[moodId];
+    usedIndex[moodId] = ((usedIndex[moodId] ?? -1) + 1) % pool.length;
+    return pool[usedIndex[moodId]];
+  }
+
+  function renderResult() {
+    const mood = moods.find(m => m.id === currentMood);
+    const rec  = getNextRec(currentMood);
+
+    document.getElementById('result-mood-label').textContent = `${mood.emoji}  ${mood.label}`;
+
+    const card = document.getElementById('result-card');
+    card.dataset.level = rec.level;
+
+    /* ── Reference artists HTML — compact tiles ── */
+    const refsHTML = rec.referenceArtists.map(ref => `
+      <div class="ref-tile">
+        <img class="ref-tile-img" src="${artistImage(ref.name)}" alt="${ref.name}" />
+        <div class="ref-tile-body">
+          <div class="ref-name">${ref.name}</div>
+          <div class="ref-sub">Hast du in den letzten 3 Monaten <strong>${ref.hours} Std.</strong> gehört</div>
+        </div>
+      </div>
+    `).join('');
+
+    /* ── Playlists HTML ── */
+    const playlistsHTML = rec.playlists.map(pl => {
+      const moodStyle = MOOD_TAG[pl.mood] || { bg: "rgba(139,124,246,.18)", color: "#a090ff" };
+      const artistChips = pl.artists.map(a =>
+        `<span class="pl-artist-chip">${a}</span>`
+      ).join('');
+      return `
+        <div class="playlist-item">
+          <div class="playlist-top">
+            <span class="pl-icon">♫</span>
+            <span class="pl-name">${pl.name}</span>
+            <span class="pl-mood-tag" style="background:${moodStyle.bg}; color:${moodStyle.color}">${pl.mood}</span>
+          </div>
+          <div class="pl-sub-label">Auch in dieser Playlist vertreten:</div>
+          <div class="pl-artists">${artistChips}</div>
+        </div>
+      `;
+    }).join('');
+
+    /* ── "ist ähnlich wie" label für Refs-Sektion ── */
+    const refNames   = rec.referenceArtists.map(r => r.name);
+    const refListStr = refNames.length > 1
+      ? refNames.slice(0, -1).join(', ') + ' & ' + refNames[refNames.length - 1]
+      : refNames[0];
+
+    /* ── Assemble card ── */
+    card.innerHTML = `
+      <div class="rc-header">
+        <img class="rc-artist-img" src="${artistImage(rec.artist)}" alt="${rec.artist}" />
+        <div class="rc-artist-main">
+          <div class="rc-artist-top">
+            <h2 class="rc-artist-name">${rec.artist}</h2>
+            <span class="badge" data-level="${rec.level}">
+              <span class="badge-dot"></span>${BADGE_LABEL[rec.level]}
+            </span>
+          </div>
+          <p class="rc-headline">${ARTIST_STYLE[rec.artist] || ''}</p>
+        </div>
+      </div>
+
+      <div class="rc-refs-section">
+        <div class="rc-refs-title">${rec.artist} ist ähnlich wie ${refListStr}</div>
+        ${refsHTML}
+      </div>
+
+      <div class="rc-playlists">
+        <div class="rc-section-heading">Playlists</div>
+        <p class="rc-playlists-subtitle">${rec.artist} ist gemeinsam mit anderen deiner Lieblingskünstlern in folgenden Playlists vertreten:</p>
+        ${playlistsHTML}
+      </div>
+    `;
+
+    /* ── Entrance animation ── */
+    card.classList.remove('animating');
+    void card.offsetWidth;
+    card.classList.add('animating');
+    setTimeout(() => card.classList.remove('animating'), 400);
+
+  }
+
+  /* ================================================================
+   * BUTTON WIRING
+   * ================================================================ */
+  document.getElementById('hero-cta').addEventListener('click', () => showStep('mood'));
+  document.getElementById('btn-new').addEventListener('click', renderResult);
+  document.getElementById('btn-mood').addEventListener('click', () => showStep('mood'));
+</script>
+
+</body>
+</html>
